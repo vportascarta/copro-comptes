@@ -679,32 +679,38 @@ fn add_forecast_sheet(wb: &mut Workbook, data: &ReportData, forecast: &ForecastD
             + contributions_prev + interets_prev_fund - depenses_prev_fund;
 
         // Excédent actuel (compte d'opérations, même logique que l'État des résultats)
-        let ops_filtered: Vec<&Transaction> = data.transactions.iter()
-            .filter(|t| data.accounts.iter().any(|a| a.id == t.account_id && a.role == AccountRole::Operations))
-            .filter(|t| !matches!(t.category, Some(Category::Ignorer) | None))
-            .collect();
-        let revenus_ops_act: f64 = ops_filtered.iter()
-            .filter(|t| matches!(t.category, Some(Category::FraisCondo { .. } | Category::Interets | Category::AutreRevenu)))
-            .map(|t| t.amount.abs())
-            .sum();
-        let interets_epargne_act: f64 = data.transactions.iter()
-            .filter(|t| data.accounts.iter().any(|a| a.id == t.account_id
-                && matches!(a.role, AccountRole::FondsPrevoyance | AccountRole::FondsAutoAssurance)))
-            .filter(|t| t.amount > 0.0 && !matches!(t.category, Some(Category::Ignorer)))
-            .map(|t| t.amount)
-            .sum();
-        let charges_act: f64 = ops_filtered.iter()
-            .filter(|t| matches!(t.category, Some(
-                Category::Assurances | Category::FraisSyndicatHorizontal | Category::Travaux
-                | Category::FraisBancaires | Category::FraisAdministratifs
-                | Category::RemboursementMembre { .. } | Category::UtilisationFondAutoAssurance
-            )))
-            .map(|t| t.amount.abs())
-            .sum();
-        let excedent_actuel = revenus_ops_act + interets_epargne_act - charges_act;
+        // let ops_filtered: Vec<&Transaction> = data.transactions.iter()
+        //     .filter(|t| data.accounts.iter().any(|a| a.id == t.account_id && a.role == AccountRole::Operations))
+        //     .filter(|t| !matches!(t.category, Some(Category::Ignorer) | None))
+        //     .collect();
+        // let revenus_ops_act: f64 = ops_filtered.iter()
+        //     .filter(|t| matches!(t.category, Some(Category::FraisCondo { .. } | Category::Interets | Category::AutreRevenu)))
+        //     .map(|t| t.amount.abs())
+        //     .sum();
+        // let interets_epargne_act: f64 = data.transactions.iter()
+        //     .filter(|t| data.accounts.iter().any(|a| a.id == t.account_id
+        //         && matches!(a.role, AccountRole::FondsPrevoyance | AccountRole::FondsAutoAssurance)))
+        //     .filter(|t| t.amount > 0.0 && !matches!(t.category, Some(Category::Ignorer)))
+        //     .map(|t| t.amount)
+        //     .sum();
+        // let charges_act: f64 = ops_filtered.iter()
+        //     .filter(|t| matches!(t.category, Some(
+        //         Category::Assurances | Category::FraisSyndicatHorizontal | Category::Travaux
+        //         | Category::FraisBancaires | Category::FraisAdministratifs
+        //         | Category::RemboursementMembre { .. } | Category::UtilisationFondAutoAssurance
+        //     )))
+        //     .map(|t| t.amount.abs())
+        //     .sum();
+        // let excedent_actuel = revenus_ops_act + interets_epargne_act - charges_act;
 
-        // Solde estimé = fond actuel + excédent actuel + excédent prévu
-        let solde_actuel_prev = solde_fond_prev_actuel + excedent_actuel + excedent_prevu;
+        let solde_compte_ops_actuel: f64 = data.fund_balances.compte_operation_debut
+            + data.transactions.iter()
+                .filter(|t| data.accounts.iter().any(|a| a.id == t.account_id && a.role == AccountRole::Operations))
+                .map(|t| t.amount)
+                .sum::<f64>();
+
+        // Solde estimé = fond de prévoyance actuel + solde compte d'opération actuel + gains prévus
+        let solde_actuel_prev = solde_fond_prev_actuel + solde_compte_ops_actuel + excedent_prevu;
         let manque = (forecast.target_fond_prevoyance - solde_actuel_prev).max(0.0);
 
         ws.write_with_format(row, 0, "  Solde estimé fin d'exercice actuel", &fmt_b)?;
